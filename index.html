@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kas Kelas</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f0f6f3;--card:#fff;--ink:#132e25;--mute:#516b61;--line:#cbddd4;--brand:#175c45;--on:#fff;--out:#b83330;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1f19;--card:#182d25;--ink:#e8f4ee;--mute:#a1bcb0;--line:#2f4b3f;--brand:#7bdcb3;--on:#0f1f19;--out:#ff8f87}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1f19;--card:#182d25;--ink:#e8f4ee;--mute:#a1bcb0;--line:#2f4b3f;--brand:#7bdcb3;--on:#0f1f19;--out:#ff8f87}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px}
+h1{font-size:1.2rem;margin:0 0 12px}h2{font-size:1.05rem;margin:26px 0 8px}
+.saldo{background:var(--brand);color:var(--on);border-radius:16px;padding:18px}
+.saldo b{display:block;font-size:2.1rem;font-weight:900;overflow-wrap:anywhere}
+.baris{display:flex;gap:8px;margin-bottom:8px}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+input{flex:1;width:100%}button{cursor:pointer;font-weight:700}
+.utama,.lunas{background:var(--brand);color:var(--on)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+label{flex:1;color:var(--mute)}label input{display:block;color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}small{display:block;color:var(--mute)}
+.out{color:var(--out)}#pesan{color:var(--out);min-height:1.5em;margin:8px 0 0}
+#undo{width:100%;margin-top:10px}
+.atas{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.atas h1{margin:0}
+#menu{text-align:right;margin-bottom:12px}[hidden]{display:none}
+dialog{width:min(340px,94vw);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px}dialog::backdrop{background:#0008}
+#layar{display:block;text-align:right;font-size:2rem;font-weight:900;padding:12px 0;overflow-wrap:anywhere}
+#tuts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}#tuts button{padding:14px 0}
+#tutup{width:100%}
+</style>
+</head>
+<body>
+<main>
+<div class="atas"><h1>Kas Kelas</h1><button id="garis" aria-label="Menu" aria-expanded="false">☰</button></div>
+<nav id="menu" hidden><button id="buka">Kalkulator</button></nav>
+<dialog id="kalk" aria-label="Kalkulator"><output id="layar">0</output><div id="tuts"></div><button id="tutup">Tutup kalkulator</button></dialog>
+<section class="saldo">Saldo kas<b id="saldo">Rp0</b></section>
+<button id="undo">Urungkan perubahan terakhir</button>
+<p id="pesan" role="alert"></p>
+<h2>Iuran anggota</h2>
+<div class="baris"><label>Minggu ke<input id="minggu" type="number" min="1" value="1"></label><label>Iuran (Rp)<input id="iuran" type="number" min="1" value="5000"></label></div>
+<form id="fa" class="baris"><input id="nama" placeholder="Nama siswa" aria-label="Nama siswa" maxlength="50"><button class="utama">Tambah</button></form>
+<small id="status"></small><ul id="anggota"></ul>
+<button id="pilih" style="width:100%;margin-top:10px">Pilih beberapa siswa</button>
+<div id="aksi" hidden style="margin-top:8px"><small id="jml"></small><div class="baris" style="flex-wrap:wrap"><button id="semua">Pilih semua</button><button id="bayarPilih" class="utama">Tandai bayar</button><button id="hapusPilih">Hapus nama</button></div></div>
+<button id="reset" style="width:100%;margin-top:10px">Reset daftar siswa</button>
+<h2>Pengeluaran kelas</h2>
+<form id="fk"><div class="baris"><input id="ket" placeholder="Keperluan, misalnya spidol" aria-label="Keperluan" maxlength="80"></div><div class="baris"><input id="nominal" type="number" min="1" placeholder="Nominal (Rp)" aria-label="Nominal"><button class="utama">Catat</button></div></form>
+<h2>Riwayat</h2><ul id="riwayat"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id),rp=n=>(n<0?'-':'')+'Rp'+Math.abs(n).toLocaleString('id-ID');
+let s={anggota:[],trx:[],minggu:1,iuran:5000},lalu=[],mode=false,dipilih=new Set();
+try{s=JSON.parse(localStorage.getItem('kaskelas'))||s}catch(e){}
+function simpan(){try{localStorage.setItem('kaskelas',JSON.stringify(s))}catch(e){$('pesan').textContent='Data tidak bisa disimpan di browser ini.'}}
+function ubah(fn){lalu.push(JSON.stringify(s));$('pesan').textContent='';fn();simpan();tampil()}
+const hari=()=>new Date().toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+function item(ul,judul,info){const li=document.createElement('li'),d=document.createElement('div'),sm=document.createElement('small');d.textContent=judul;sm.textContent=info;d.append(sm);li.append(d);$(ul).append(li);return li}
+function tombol(li,teks,fn){const b=document.createElement('button');b.textContent=teks;b.onclick=()=>fn(b);li.append(b);return b}
+function tampil(){
+$('saldo').textContent=rp(s.trx.reduce((a,t)=>a+t.n,0));
+$('minggu').value=s.minggu;$('iuran').value=s.iuran;$('undo').disabled=!lalu.length;
+$('anggota').textContent=$('riwayat').textContent='';
+$('reset').disabled=!s.anggota.length;$('reset').textContent='Reset daftar siswa';
+let sudah=0;
+s.anggota.forEach(a=>{
+const bayar=s.trx.find(t=>t.id===a.id&&t.m===s.minggu);if(bayar)sudah++;
+const li=item('anggota',a.nama,bayar?'Sudah bayar '+rp(bayar.n):'Belum bayar');
+const b=tombol(li,bayar?'Lunas ✓':'Bayar',()=>{if(bayar){$('pesan').textContent='Untuk membatalkan, hapus pembayarannya di Riwayat.';$('pesan').scrollIntoView({block:'center'});return}
+ubah(()=>s.trx.unshift({n:s.iuran,id:a.id,m:s.minggu,ket:a.nama+', iuran minggu '+s.minggu,tgl:hari()}))});
+if(bayar)b.className='lunas';
+if(mode){b.hidden=true;const c=document.createElement('input');c.type='checkbox';c.checked=dipilih.has(a.id);c.setAttribute('aria-label','Pilih '+a.nama);c.style.cssText='flex:none;width:24px;height:24px';c.onchange=()=>{c.checked?dipilih.add(a.id):dipilih.delete(a.id);aksi()};li.prepend(c)}});
+aksi();
+$('status').textContent=s.anggota.length?sudah+' dari '+s.anggota.length+' siswa sudah bayar minggu ini':'Tambahkan nama siswa untuk mulai mencatat iuran.';
+s.trx.forEach((t,i)=>{
+const li=item('riwayat',t.ket,t.tgl+', '+(t.n>0?'+':'')+rp(t.n));if(t.n<0)li.className='out';
+tombol(li,'Hapus',b=>{if(b.textContent==='Hapus'){b.textContent='Yakin?';return}ubah(()=>s.trx.splice(i,1))})})}
+$('undo').onclick=()=>{if(!lalu.length)return;s=JSON.parse(lalu.pop());simpan();tampil()};
+['minggu','iuran'].forEach(k=>$(k).onchange=e=>{const n=Math.floor(Number(e.target.value));if(n>0){s[k]=n;simpan()}tampil()});
+$('fa').onsubmit=e=>{e.preventDefault();const nama=$('nama').value.trim();if(!nama){$('pesan').textContent='Isi nama siswa dulu.';return}ubah(()=>s.anggota.push({id:Date.now(),nama}));$('nama').value=''};
+$('fk').onsubmit=e=>{e.preventDefault();const ket=$('ket').value.trim(),n=Math.floor(Number($('nominal').value));if(!ket||!(n>0)){$('pesan').textContent='Isi keperluan dan nominal pengeluaran.';$('pesan').scrollIntoView({block:'center'});return}ubah(()=>s.trx.unshift({n:-n,ket,tgl:hari()}));$('ket').value=$('nominal').value=''};
+tampil();
+function aksi(){
+if(!s.anggota.length)mode=false;
+$('pilih').disabled=!s.anggota.length;$('pilih').textContent=mode?'Selesai memilih':'Pilih beberapa siswa';
+$('aksi').hidden=!mode;$('jml').textContent=dipilih.size+' siswa dipilih';
+$('bayarPilih').disabled=$('hapusPilih').disabled=!dipilih.size;$('hapusPilih').textContent='Hapus nama'}
+$('pilih').onclick=()=>{mode=!mode;dipilih.clear();tampil()};
+$('semua').onclick=()=>{s.anggota.forEach(a=>dipilih.add(a.id));tampil()};
+$('bayarPilih').onclick=()=>{const target=s.anggota.filter(a=>dipilih.has(a.id)&&!s.trx.some(t=>t.id===a.id&&t.m===s.minggu));mode=false;dipilih.clear();if(!target.length){tampil();$('pesan').textContent='Siswa yang dipilih sudah bayar minggu ini.';return}ubah(()=>target.forEach(a=>s.trx.unshift({n:s.iuran,id:a.id,m:s.minggu,ket:a.nama+', iuran minggu '+s.minggu,tgl:hari()})))};
+$('hapusPilih').onclick=e=>{if(e.target.textContent==='Hapus nama'){e.target.textContent='Yakin hapus?';return}const ids=new Set(dipilih);mode=false;dipilih.clear();ubah(()=>s.anggota=s.anggota.filter(a=>!ids.has(a.id)))};
+$('undo').addEventListener('click',()=>{dipilih.clear();tampil()});
+$('reset').onclick=e=>{if(e.target.textContent==='Reset daftar siswa'){e.target.textContent='Yakin? Tap lagi untuk hapus semua nama';return}ubah(()=>s.anggota=[])};
+$('reset').onblur=e=>e.target.textContent='Reset daftar siswa';
+const menu=on=>{$('menu').hidden=!on;$('garis').setAttribute('aria-expanded',on)};
+$('garis').onclick=()=>menu($('menu').hidden);
+$('buka').onclick=()=>{menu(false);$('kalk').showModal()};
+$('tutup').onclick=()=>$('kalk').close();
+let angka='0',simpanan=null,op=null,baru=false;
+function hitung(){const a=simpanan,b=Number(angka),h=op==='+'?a+b:op==='−'?a-b:op==='×'?a*b:a/b;return Number.isFinite(h)?String(Number(h.toPrecision(12))):'Error'}
+function tekan(t){
+if(t==='C'){angka='0';simpanan=op=null;baru=false}
+else if(angka==='Error')return;
+else if(t==='⌫'){if(!baru)angka=angka.slice(0,-1)||'0';if(angka==='-')angka='0'}
+else if('+−×÷'.includes(t)){if(op&&!baru)angka=hitung();if(angka!=='Error'){simpanan=Number(angka);op=t;baru=true}}
+else if(t==='='){if(op){angka=hitung();op=simpanan=null;baru=true}}
+else{if(baru){angka='0';baru=false}if(t===','){if(!angka.includes('.'))angka+='.'}else angka=angka==='0'?String(Number(t)):(angka+t).slice(0,15)}
+$('layar').textContent=angka.replace('.',',')}
+['C','⌫','÷','×','7','8','9','−','4','5','6','+','1','2','3','=','0','000',','].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>tekan(t);$('tuts').append(b)});
+</script>
+</body>
+</html>
